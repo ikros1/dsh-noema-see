@@ -1,0 +1,43 @@
+{
+  "name": "dsh-noema-see",
+  "version": "3.1.0",
+  "description": "Noema 的眼睛：XIAO ESP32S3 + OV2640 二轴云台相机，通过局域网 HTTP 看、转、拍照、录像、扫描房间",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json",
+    "./locale/*": "./locale/*"
+  },
+  "files": [
+    "index.mjs",
+    "locale",
+    "test",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "noema",
+    "see",
+    "gimbal",
+    "camera",
+    "esp32",
+    "esp32s3",
+    "ov2640"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT",
+  "dependencies": {
+    "jpeg-js": "0.4.4"
+  }
+}

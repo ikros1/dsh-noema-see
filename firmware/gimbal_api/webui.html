@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gimbal 控制台</title>
+<style>
+  :root{--bg:#12141a;--card:#1b1e26;--line:#2a2f3a;--fg:#e8eaed;--dim:#9aa3b2;--acc:#4c8dff;--ok:#3ddc84;--warn:#ffb020;--bad:#ff5d5d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px;max-width:880px;margin:0 auto}
+  h1{font-size:16px;margin:0 0 10px;font-weight:600;letter-spacing:.3px}
+  h1 small{color:var(--dim);font-weight:400;margin-left:8px;font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--dim);font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row+.row{margin-top:8px}
+  button{background:#242936;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font:inherit;cursor:pointer}
+  button:hover:not(:disabled){border-color:#3d5680;background:#2b3242}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#08101f;font-weight:600}
+  button.pri:hover:not(:disabled){background:#6ba0ff}
+  button.danger{color:var(--bad);border-color:#4a2a2e}
+  a.btn{display:inline-block;background:#242936;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font:inherit;cursor:pointer;text-decoration:none}
+  a.btn:hover{border-color:#3d5680;background:#2b3242}
+  a.btn.small{padding:3px 8px;font-size:12px}
+  a.btn.danger{color:var(--bad);border-color:#4a2a2e;margin-left:6px}
+  select,input[type=number],input[type=text]{background:#12151c;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit}
+  input[type=range]{accent-color:var(--acc);width:100%}
+  label{color:var(--dim);font-size:12px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12.5px;font-variant-numeric:tabular-nums}
+  .kv b{color:var(--dim);font-weight:500}
+  .pill{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11.5px;border:1px solid var(--line)}
+  .pill.ok{color:var(--ok);border-color:#20452f}
+  .pill.warn{color:var(--warn);border-color:#4a3a18}
+  .pill.bad{color:var(--bad);border-color:#4a2a2e}
+  #shotWrap{display:none;margin-top:10px}
+  #shotBox{position:relative;background:#000;border-radius:8px;overflow:hidden;display:grid;place-items:center;aspect-ratio:3/4;max-height:60vh}
+  #shot{max-width:100%;max-height:100%;transform:rotate(90deg);transition:none}
+  .grid9{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+  .grid9 figure{margin:0;position:relative;background:#000;border-radius:6px;overflow:hidden;aspect-ratio:3/4;display:grid;place-items:center}
+  .grid9 img{max-width:100%;max-height:100%;transform:rotate(90deg)}
+  .grid9 figcaption{position:absolute;left:4px;top:2px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000;font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:500;font-size:11.5px;text-transform:uppercase}
+  td.n{text-align:right;color:var(--dim)}
+  #log{font:11.5px/1.5 ui-monospace,Consolas,monospace;color:var(--dim);max-height:120px;overflow:auto;white-space:pre-wrap}
+  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#242936;border:1px solid var(--line);padding:8px 14px;border-radius:8px;font-size:12.5px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
+  #toast.on{opacity:1}
+  #viewer{position:fixed;inset:0;background:#000e;display:none;place-items:center;padding:16px;z-index:9}
+  #viewer.on{display:grid}
+  #viewer img{max-width:100%;max-height:100%;transform:rotate(90deg)}
+  details summary{cursor:pointer;color:var(--dim);font-size:12px}
+  code{font:11.5px ui-monospace,Consolas,monospace;color:#9fd0ff}
+</style>
+
+<h1>gimbal-api/2.0 <small id="fwline">连接中…</small></h1>
+
+<div class="card">
+  <h2>状态</h2>
+  <div class="kv">
+    <b>state</b><span id="st-state">—</span>
+    <b>msg</b><span id="st-msg">—</span>
+    <b>pose</b><span id="st-pose">—</span>
+    <b>网络</b><span id="st-net">—</span>
+    <b>资源</b><span id="st-res">—</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>云台</h2>
+  <div class="row"><label style="width:52px">pitch</label><span id="pv-pitch" style="width:44px;text-align:right">—</span></div>
+  <input type="range" id="sl-pitch" min="10" max="170" step="1" value="31">
+  <div class="row"><label style="width:52px">yaw</label><span id="pv-yaw" style="width:44px;text-align:right">—</span></div>
+  <input type="range" id="sl-yaw" min="25" max="155" step="1" value="101">
+  <div class="row">
+    <button class="pri" onclick="applyPose()">移动到该角度</button>
+    <button onclick="goLevel()">回平视</button>
+    <button onclick="jog('pitch',-10)">↑ pitch-10</button>
+    <button onclick="jog('pitch',10)">↓ pitch+10</button>
+    <button onclick="jog('yaw',-10)">← yaw-10</button>
+    <button onclick="jog('yaw',10)">→ yaw+10</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>拍照（写 SD，再单独下载）</h2>
+  <div class="row">
+    <select id="q">
+      <option value="normal" selected>normal 1600×1200 q10</option>
+      <option value="high">high 1600×1200 q4</option>
+      <option value="fast">fast 640×480 q20</option>
+    </select>
+    <button class="pri" onclick="cap()">拍一张</button>
+    <button onclick="capPerm()">存为永久…</button>
+    <button onclick="loadShot()">重新载入 /TMP/frame.jpg</button>
+  </div>
+  <div id="shotWrap">
+    <div id="shotBox"><img id="shot" alt=""></div>
+    <div class="row" style="margin-top:6px">
+      <span id="shotInfo" class="pill"></span>
+      <a id="shotDl" class="btn" href="#" download>下载这张</a>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>九宫格扫描（3×3）</h2>
+  <div class="row">
+    <button class="pri" onclick="scan()">扫一轮（约 17 s）</button>
+    <button onclick="scanPerm()">存为永久…</button>
+    <span id="scanProg" class="pill"></span>
+  </div>
+  <div class="grid9" id="grid9"></div>
+</div>
+
+<div class="card">
+  <h2>录像 / 录音</h2>
+  <div class="row">
+    <label>秒数</label><input type="number" id="secs" value="10" min="1" max="600" style="width:80px">
+    <select id="rq">
+      <option value="normal">normal</option>
+      <option value="fast" selected>fast</option>
+      <option value="high">high</option>
+    </select>
+    <button class="pri" onclick="rec()">开始录像</button>
+    <button onclick="aud()">录音</button>
+    <button class="danger" data-keep="1" onclick="stopJob()">停止</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button data-keep="1" onclick="transcode()">板端转 AVI</button>
+    <button data-keep="1" onclick="transcodePerm()">转并存永久…</button>
+    <span id="aviInfo" class="pill"></span>
+  </div>
+  <div class="row" style="margin-top:6px"><span class="pill" id="jobInfo">空闲</span></div>
+</div>
+
+<div class="card">
+  <h2>传感器 / 运动参数</h2>
+  <div class="row">
+    <button onclick="sensor('auto')">auto</button>
+    <button onclick="sensor('lowlight')">lowlight（弱光）</button>
+    <span id="sensorNow" class="pill"></span>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <label>speed °/s</label><input type="number" id="spd" value="85" min="5" max="90" style="width:76px">
+    <label>accel °/s²</label><input type="number" id="acc" value="180" min="10" max="180" style="width:80px">
+    <button onclick="setCfg()">应用</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>SD 卡文件</h2>
+  <div class="row"><button onclick="listFiles()">刷新列表</button><span id="fileCount" class="pill"></span></div>
+  <table id="files"><thead><tr><th>文件</th><th class="n">大小</th><th></th></tr></thead><tbody></tbody></table>
+</div>
+
+<div class="card">
+  <h2>日志</h2>
+  <div id="log"></div>
+  <details style="margin-top:8px"><summary>HTTP API 一览</summary>
+    <div id="api" style="margin-top:6px;color:var(--dim);font-size:12px"></div>
+  </details>
+</div>
+
+<div id="toast"></div>
+<div id="viewer" onclick="this.classList.remove('on')"><img id="viewerImg" alt=""></div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+let last = null
+let polling = true
+
+function toast(msg, ms) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on')
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms || 2200)
+}
+function log(line) {
+  const el = $('log')
+  el.textContent = (new Date().toLocaleTimeString() + '  ' + line + '\n' + el.textContent).slice(0, 4000)
+}
+async function api(path, params) {
+  const u = new URL(path, location.origin)
+  if (params) for (const k in params) u.searchParams.set(k, params[k])
+  const r = await fetch(u, { cache: 'no-store' })
+  const text = await r.text()
+  let body = null
+  try { body = JSON.parse(text) } catch (e) { body = { raw: text } }
+  if (!r.ok) throw new Error((body && (body.err || body.msg)) || ('HTTP ' + r.status))
+  return body
+}
+// 板端在写 SD 时会回 409 wait_for_write：等它写完
+async function apiWait(path, params, tries) {
+  const n = tries || 40
+  for (let i = 0; i < n; i++) {
+    try { return await api(path, params) } catch (e) {
+      if (/wait_for_write|busy/i.test(e.message)) { await new Promise(r => setTimeout(r, 600)); continue }
+      throw e
+    }
+  }
+  throw new Error('板端一直在写 SD')
+}
+
+function busy() { return last && (last.writing || last.state === 'capturing' || last.state === 'recording' || last.state === 'recording_audio' || last.state === 'scanning' || last.state === 'moving') }
+function lock(on) { document.querySelectorAll('button').forEach(b => { if (!b.dataset.keep) b.disabled = !!on }) }
+
+function paint(s) {
+  last = s
+  $('fwline').textContent = s.fw + ' · ' + (s.ip || '')
+  $('st-state').innerHTML = '<span class="pill ' + (s.state === 'done' || s.state === 'idle' ? 'ok' : (s.state === 'error' ? 'bad' : 'warn')) + '">' + s.state + '</span>' +
+    (s.writing ? ' <span class="pill warn">写 SD 中</span>' : '') + (s.busy ? ' <span class="pill warn">busy</span>' : '')
+  $('st-msg').textContent = s.msg || ''
+  $('st-pose').textContent = 'pitch ' + s.gimbal.pitch + ' / yaw ' + s.gimbal.yaw + (s.gimbal.moving ? '  (移动中)' : '')
+  $('st-net').textContent = 'rssi ' + s.rssi + ' dBm'
+  $('st-res').textContent = 'heap ' + Math.round(s.heap / 1024) + ' KB · uptime ' + Math.round(s.uptime_ms / 1000) + ' s'
+  $('jobInfo').textContent = s.state + (s.progress ? ' ' + Math.round(s.progress * 100) + '%' : '') + (s.bytes ? ' · ' + (s.bytes / 1024).toFixed(0) + ' KB · ' + s.frames + ' 帧' : '')
+  $('sensorNow').textContent = s.sensor
+  if (!document.activeElement || document.activeElement.tagName !== 'INPUT') {
+    $('sl-pitch').value = s.gimbal.pitch
+    $('sl-yaw').value = s.gimbal.yaw
+    $('pv-pitch').textContent = s.gimbal.pitch
+    $('pv-yaw').textContent = s.gimbal.yaw
+  }
+  lock(busy())
+  if (s.state === 'scanning') $('scanProg').textContent = '扫描 ' + Math.round((s.progress || 0) * 9) + '/9'
+}
+
+async function poll() {
+  if (!polling) return
+  try { paint(await api('/status')) } catch (e) { $('fwline').textContent = '离线：' + e.message; }
+  setTimeout(poll, 1000)
+}
+
+async function applyPose() {
+  try {
+    await api('/move', { pitch: $('sl-pitch').value, yaw: $('sl-yaw').value })
+    log('move pitch=' + $('sl-pitch').value + ' yaw=' + $('sl-yaw').value)
+    toast('移动中…')
+  } catch (e) { toast('失败：' + e.message) }
+}
+async function goLevel() {
+  try { await api('/golevel'); toast('回平视'); log('golevel') } catch (e) { toast('失败：' + e.message) }
+}
+async function jog(axis, d) {
+  try {
+    const s = await api('/status')
+    const v = Math.round(s.gimbal[axis] + d)
+    const p = {}; p[axis] = v
+    await api('/move', p)
+    log('jog ' + axis + ' -> ' + v)
+  } catch (e) { toast('失败：' + e.message) }
+}
+
+function fitShot(img) {
+  const box = img.parentElement
+  if (!box.clientWidth) return
+  const s = Math.min(box.clientWidth / img.naturalHeight, box.clientHeight / img.naturalWidth)
+  img.style.width = Math.round(img.naturalWidth * s) + 'px'
+  img.style.height = Math.round(img.naturalHeight * s) + 'px'
+}
+$('shot').addEventListener('load', function () { fitShot(this); $('shotWrap').style.display = 'block' })
+window.addEventListener('resize', function () { const i = $('shot'); if (i.naturalWidth) fitShot(i) })
+
+function loadShot() {
+  const url = '/download?f=/TMP/frame.jpg&t=' + Date.now()
+  $('shot').src = url
+  $('shotDl').href = url
+  $('shotInfo').textContent = '重新载入 /TMP/frame.jpg'
+}
+async function cap() {
+  try {
+    toast('拍摄中…')
+    const r = await api('/capture', { q: $('q').value })
+    log('capture ' + r.file + ' ' + r.bytes + ' B @ ' + r.pitch + '/' + r.yaw)
+    loadShot()
+    $('shotInfo').textContent = r.file + ' · ' + (r.bytes / 1024).toFixed(0) + ' KB · ' + r.preset
+    listFiles()
+  } catch (e) { toast('失败：' + e.message); log('capture 失败 ' + e.message) }
+}
+async function capPerm() {
+  const name = prompt('永久文件名（不含扩展名，存到 /PERM/）', 'shot_' + new Date().toISOString().slice(11, 19).replace(/:/g, ''))
+  if (!name) return
+  try {
+    const r = await api('/capture', { q: $('q').value, save: 1, name: name })
+    toast('已存 ' + r.file); $('shotInfo').textContent = r.file + ' · ' + (r.bytes / 1024).toFixed(0) + ' KB'
+    $('shot').src = '/download?f=' + encodeURIComponent(r.file) + '&t=' + Date.now()
+    $('shotDl').href = '/download?f=' + encodeURIComponent(r.file)
+    listFiles()
+  } catch (e) { toast('失败：' + e.message) }
+}
+
+function renderGrid(names) {
+  const g = $('grid9')
+  g.innerHTML = ''
+  names.forEach(function (n) {
+    const fig = document.createElement('figure')
+    const img = document.createElement('img')
+    img.loading = 'lazy'
+    img.src = '/download?f=' + encodeURIComponent(n) + '&t=' + Date.now()
+    img.addEventListener('load', function () { fitShot(this) })
+    img.onclick = function () { $('viewerImg').src = img.src; $('viewer').classList.add('on') }
+    const cap = document.createElement('figcaption')
+    cap.textContent = n.split('/').pop().replace('.jpg', '')
+    fig.appendChild(img); fig.appendChild(cap)
+    g.appendChild(fig)
+  })
+}
+async function scan() {
+  try {
+    toast('开始扫描…'); $('grid9').innerHTML = ''
+    await api('/scan')
+    log('scan started')
+  } catch (e) { toast('失败：' + e.message) }
+}
+async function scanPerm() {
+  const name = prompt('永久扫描前缀（9 张存为 /PERM/<前缀>_1..9.jpg）', 'room')
+  if (!name) return
+  try { await api('/scan', { save: 1, name: name }); toast('扫描中（存永久）') } catch (e) { toast('失败：' + e.message) }
+}
+async function rec() {
+  try {
+    const r = await api('/record', { seconds: $('secs').value, q: $('rq').value })
+    toast('录像中 ' + r.seconds + ' s'); log('record ' + r.file)
+    setTimeout(listFiles, (Number($('secs').value) + 2) * 1000)
+  } catch (e) { toast('失败：' + e.message) }
+}
+async function aud() {
+  try {
+    const r = await api('/audio', { seconds: $('secs').value })
+    toast('录音中 ' + r.seconds + ' s'); log('audio ' + r.file)
+    setTimeout(listFiles, (Number($('secs').value) + 2) * 1000)
+  } catch (e) { toast('失败：' + e.message) }
+}
+async function stopJob() {
+  try { await api('/stop'); toast('已停止'); log('stop') } catch (e) { toast('失败：' + e.message) }
+  setTimeout(listFiles, 1500)
+}
+async function transcode() {
+  try {
+    const r = await api('/transcode')
+    $('aviInfo').textContent = '转码中…'
+    toast('板端转码中（无损重打包）')
+    log('transcode -> ' + r.out)
+  } catch (e) { toast('失败：' + e.message) }
+}
+async function transcodePerm() {
+  const name = prompt('永久 AVI 名（存到 /PERM/<名>.avi）', 'clip_' + new Date().toISOString().slice(11, 19).replace(/:/g, ''))
+  if (!name) return
+  try {
+    const r = await api('/transcode', { save: 1, name: name })
+    $('aviInfo').textContent = '转码中…'
+    toast('转码中（存永久）')
+    log('transcode -> ' + r.out)
+  } catch (e) { toast('失败：' + e.message) }
+}
+async function sensor(p) {
+  try { const r = await api('/sensor', { preset: p }); toast('传感器 ' + r.sensor); log('sensor ' + r.sensor) } catch (e) { toast('失败：' + e.message) }
+}
+async function setCfg() {
+  try {
+    const r = await api('/config', { speed: $('spd').value, accel: $('acc').value })
+    toast('speed ' + r.speed + ' / accel ' + r.accel); log('config ' + r.speed + '/' + r.accel)
+  } catch (e) { toast('失败：' + e.message) }
+}
+
+async function listFiles() {
+  try {
+    const r = await api('/files')
+    const tb = $('files').querySelector('tbody')
+    tb.innerHTML = ''
+    const files = (r.files || []).sort(function (a, b) { return a.name.localeCompare(b.name) })
+    $('fileCount').textContent = files.length + ' 个'
+    files.forEach(function (f) {
+      const tr = document.createElement('tr')
+      tr.innerHTML = '<td><code>' + f.name + '</code></td><td class="n">' + (f.size / 1024).toFixed(0) + ' KB</td>'
+      const td = document.createElement('td')
+      td.style.textAlign = 'right'
+      const a = document.createElement('a')
+      a.className = 'btn small'
+      a.href = '/download?f=' + encodeURIComponent(f.name)
+      a.download = f.name.split('/').pop()
+      a.textContent = '下载'
+      const del = document.createElement('button')
+      del.textContent = '删除'; del.className = 'danger small'; del.dataset.keep = '1'
+      del.style.padding = '3px 8px'; del.style.fontSize = '12px'; del.style.marginLeft = '6px'
+      del.onclick = async function () {
+        if (!confirm('删除 ' + f.name + '？')) return
+        try { await apiWait('/delete', { f: f.name }); log('delete ' + f.name); listFiles() } catch (e) { toast('失败：' + e.message) }
+      }
+      td.appendChild(a); td.appendChild(del)
+      tr.appendChild(td)
+      tb.appendChild(tr)
+    })
+  } catch (e) { toast('列表失败：' + e.message) }
+}
+
+const API_LIST = ['GET /status', 'GET /capture?q=high|normal|fast[&save=1&name=]', 'GET /record?seconds=&q=[&save=1&name=]',
+  'GET /audio?seconds=[&save=1&name=]', 'GET /scan[&save=1&name=]', 'GET /move?pitch=&yaw=[&speed=&accel=]',
+  'GET /golevel · /level?pitch=&yaw= · /save', 'GET /sensor[?preset=auto|lowlight]', 'GET /config[?speed=&accel=&jerk=]',
+  'GET /files', 'GET /download?f=/TMP/frame.jpg[&start=&len=]', 'GET /delete?f=', 'GET /stop', 'GET /reboot']
+$('api').innerHTML = API_LIST.map(function (x) { return '<div><code>' + x + '</code></div>' }).join('')
+
+// 扫描结束后自动铺九宫格
+let wasScanning = false
+let wasTranscoding = false
+setInterval(async function () {
+  if (!last) return
+  const scanning = last.state === 'scanning'
+  if (wasScanning && !scanning) {
+    $('scanProg').textContent = '完成'
+    const r = await api('/files').catch(function () { return { files: [] } })
+    const perm = (r.files || []).filter(function (f) { return /^\/PERM\/.*_\d\.jpg$/.test(f.name) })
+    if (perm.length >= 9) { renderGrid(perm.slice(0, 9).map(function (f) { return f.name })) }
+    else renderGrid([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '/TMP/scan' + n + '.jpg' }))
+    listFiles()
+    toast('扫描完成')
+  }
+  wasScanning = scanning
+  const tc = last.state === 'transcoding'
+  if (wasTranscoding && !tc) {
+    $('aviInfo').textContent = '完成'
+    listFiles()
+    toast('AVI 已生成，可在文件列表下载')
+  }
+  wasTranscoding = tc
+}, 900)
+
+poll(); listFiles()
+</script>
+</html>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-noema-see",
+    "description": "Noema's eyes: XIAO ESP32S3 + OV2640 gimbal camera over LAN HTTP - look, aim, shoot, record, survey"
+  }
+}

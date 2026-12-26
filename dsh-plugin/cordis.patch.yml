@@ -1,0 +1,33 @@
+# dsh-noema-see —— 眼睛（input）的 bundle patch
+#
+# DSH 启动时按 bundle 层栈叠加各插件 patch；本文件把「看」这个器官挂进 web profile。
+# 安装：
+#   dsh plugin --profile web add link:C:/Users/ikaros/Desktop/dsh-noema/dsh-noema-see/dsh-plugin
+# 卸下：
+#   dsh plugin --profile web remove dsh-noema-see
+#
+# 同一个 id（dsh-noema-see）不要同时以手工 insert 留在 profile 的
+# ~/.dsh/profiles/web/cordis.patch.yml 里，否则会挂两次。
+#
+# 相机、舵机、麦克风、SD 卡都在板子上，板子自己跑 HTTP 服务（局域网），
+# 所以这里只需要 baseUrl；板子不在 192.168.1.201 时改它。语义见 README。
+
+- insert:
+    - id: dsh-noema-see
+      name: dsh-noema-see
+      config:
+        baseUrl: 'http://192.168.1.201'
+        # 俯仰 / 水平的软限位（与板端一致：pitch = ch0，yaw = ch1）
+        limits: { pitch: [10, 170], yaw: [25, 155] }
+        motion: { vmax: 85, amax: 180 }
+        # 画质只有三档预设：high / normal / fast
+        capture: { quality: normal }
+        # 分段下载 + "等板端写完再下"的预算（板端 HTTP 约 55~60 KB/s）
+        download: { chunkBytes: 262144, writeWaitMs: 60000, totalTimeoutMs: 900000 }
+        # 相机侧装 90°，板端只有 hflip/vflip，所以在这里解码→转置→重编码摆正。
+        # 机械上把模组转正之后把 rotation 改成 0。
+        image: { rotation: 90, quality: 80 }
+        # 下载目录（留空就用 ~/Downloads）
+        mediaDir: ''
+        logDir: 'C:/Users/ikaros/.dsh/logs/dsh-noema-see'
+        logLevel: info
